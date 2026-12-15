@@ -12,6 +12,7 @@
   var S = null;        // séance en cours
   var timer = null;
   var tab = 'home';
+  var resetOpen = false, backedUpNow = false;
 
   function today() { return Core.ymd(new Date()); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -42,7 +43,7 @@
       return '<button data-act="tab" data-arg="' + i[0] + '" class="' + (tab === i[0] ? 'on' : '') + '"><b>' + i[1] + '</b>' + i[2] + '</button>';
     }).join('');
   }
-  function go(t) { tab = t; S = null; stopTimer(); renderNav(); ({ home: home, lib: library, prog: progress, set: settings })[t](); }
+  function go(t) { tab = t; S = null; resetOpen = false; stopTimer(); renderNav(); ({ home: home, lib: library, prog: progress, set: settings })[t](); }
 
   /* ---------- accueil ---------- */
   function backupAge() {
@@ -286,12 +287,26 @@
     var imp = document.getElementById('imp');
     imp.addEventListener('change', function () { if (imp.files[0]) importBackup(imp.files[0]); });
   }
+  function resetScreen() {
+    resetOpen = true;
+    show('<h1>Tout effacer</h1>' +
+      '<div class="card"><p>Cela supprime définitivement tes cartes, ton niveau et ton historique sur ce téléphone.</p>' +
+      '<p class="muted">Sauvegarde d\'abord : tu pourras tout restaurer depuis Réglages.</p></div>' +
+      (backedUpNow ? '<div class="card result ok"><p class="answer">✅ Sauvegarde faite</p><p class="muted small">Vérifie dans Fichiers que le fichier est bien là avant d\'effacer.</p></div>' : '') +
+      '<button class="btn primary" data-act="backup">' + (backedUpNow ? 'Sauvegarder à nouveau' : 'Sauvegarder d\'abord') + '</button>' +
+      '<button class="btn ko" data-act="doReset">Effacer maintenant</button>' +
+      '<button class="btn ghost" data-act="cancelReset">Annuler</button>');
+  }
   function exportBackup() {
     var name = 'memoire-sauvegarde-' + today() + '.json';
     var json = JSON.stringify({ app: 'memoire', exportedAt: new Date().toISOString(), state: state }, null, 1);
     var file;
     try { file = new File([json], name, { type: 'application/json' }); } catch (e) { file = null; }
-    function mark() { state.lastBackup = today(); save(); if (!S && (tab === 'home' || tab === 'set')) go(tab); }
+    function mark() {
+      state.lastBackup = today(); save();
+      if (resetOpen) { backedUpNow = true; resetScreen(); }
+      else if (!S && (tab === 'home' || tab === 'set')) go(tab);
+    }
     function download() {
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -330,7 +345,12 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { alert('Bloc SUIVI copié.'); }, function () { alert(txt); });
       else alert(txt);
     },
-    reset: function () { if (confirm('Effacer toutes tes données ? (Fais une sauvegarde avant.)')) { state = fresh(); save(); go('home'); } }
+    reset: function () { backedUpNow = false; resetScreen(); },
+    cancelReset: function () { go('set'); },
+    doReset: function () {
+      var msg = backedUpNow ? 'Effacer toutes tes données maintenant ?' : 'Tu n\'as pas sauvegardé. Effacer quand même, définitivement ?';
+      if (confirm(msg)) { state = fresh(); save(); go('home'); }
+    }
   };
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');

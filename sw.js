@@ -1,6 +1,6 @@
 /* Hors ligne : on sert le cache d'abord, puis on le met à jour en arrière-plan.
    Après une mise à jour du code, change le numéro de CACHE ci-dessous. */
-var CACHE = 'memoire-v1';
+var CACHE = 'memoire-v2';
 var FILES = ['./', 'index.html', 'style.css', 'data.js', 'core.js', 'app.js',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
